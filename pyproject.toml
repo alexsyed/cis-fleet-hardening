@@ -1,0 +1,39 @@
+[project]
+name = "cis-fleet-hardening"
+version = "0.1.0"
+description = "CIS-aligned hardening for Ubuntu and RHEL fleets: Ansible roles that enforce it, a stdlib collector and an audit engine that prove it, with access reviews against HR, patch SLAs, restore-tested backups and targeted remediation."
+requires-python = ">=3.11"
+dependencies = [
+    "pyyaml>=6",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27"]
+
+[project.scripts]
+fleetaudit = "fleetaudit.cli:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+
+[tool.ruff]
+line-length = 150
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+# The collector runs on host Python 3.9: no datetime.UTC, no 3.10+ syntax at runtime.
+"src/fleetaudit/collector.py" = ["UP017"]
