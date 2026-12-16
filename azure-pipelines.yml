@@ -1,0 +1,60 @@
+# Azure DevOps: lint and test on every PR; molecule converges both OS families; a nightly scheduled
+# run collects from production and publishes the audit report (needs the 'fleet-prod' environment).
+trigger:
+  branches: {include: [main]}
+pr:
+  branches: {include: [main]}
+schedules:
+  - cron: "0 6 * * *"
+    displayName: nightly fleet audit
+    branches: {include: [main]}
+    always: true
+
+pool:
+  vmImage: ubuntu-22.04
+
+stages:
+  - stage: verify
+    jobs:
+      - job: python
+        steps:
+          - task: UsePythonVersion@0
+            inputs: {versionSpec: "3.12"}
+          - script: pip install -e ".[dev]"
+          - script: ruff check src tests && ruff format --check src tests
+          - script: pytest -q --junitxml=$(Build.ArtifactStagingDirectory)/junit.xml
+          - task: PublishTestResults@2
+            condition: always()
+            inputs: {testResultsFiles: "$(Build.ArtifactStagingDirectory)/junit.xml"}
+      - job: ansible
+        steps:
+          - task: UsePythonVersion@0
+            inputs: {versionSpec: "3.12"}
+          - script: pip install ansible-core==2.17.* ansible-lint molecule molecule-plugins[docker] && ansible-galaxy collection install -r ansible/requirements.yml
+          - script: cd ansible && ansible-lint site.yml collect.yml
+          - script: cd ansible && molecule test
+            displayName: molecule (ubuntu 22.04 + rocky 9, idempotence, audited by fleetaudit)
+
+  - stage: audit
+    condition: and(succeeded(), eq(variables['Build.Reason'], 'Schedule'))
+    jobs:
+      - deployment: fleet
+        environment: fleet-prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - task: DownloadSecureFile@1
+                  name: sshkey
+                  inputs: {secureFile: fleet-audit-ssh-key}
+                - script: |
+                    pip install ansible-core==2.17.* -e .
+                    mkdir -p ansible/snapshots
+                    cd ansible && ANSIBLE_PRIVATE_KEY_FILE=$(sshkey.secureFilePath) ansible-playbook collect.yml
+                    cd .. && fleetaudit audit ansible/snapshots --policy policy --state $(Pipeline.Workspace)/state/fleet-state.json > $(Build.ArtifactStagingDirectory)/fleet-report.md
+                    echo "exit=$?"
+                  displayName: collect and audit
+                - task: PublishPipelineArtifact@1
+                  condition: always()
+                  inputs: {targetPath: "$(Build.ArtifactStagingDirectory)", artifact: fleet-report}
