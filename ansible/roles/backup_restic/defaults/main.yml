@@ -1,0 +1,7 @@
+backup_repository: ""
+backup_paths: [/etc]
+backup_restore_test_paths: [/etc]
+backup_keep_daily: 14
+backup_keep_weekly: 8
+backup_keep_monthly: 12
+backup_env_file: /etc/restic/env    # RESTIC_PASSWORD and AWS credentials, delivered by Vault agent, never by this role

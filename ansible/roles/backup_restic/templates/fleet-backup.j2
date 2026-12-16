@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Managed by Ansible (backup_restic). Writes /var/lib/fleet/backup-status.json for fleetaudit.
+set -uo pipefail
+set -a; . {{ backup_env_file }}; set +a
+export RESTIC_REPOSITORY="{{ backup_repository }}"
+
+restic backup --one-file-system --tag fleet {{ backup_paths | join(' ') }}
+rc=$?
+restic forget --prune --keep-daily {{ backup_keep_daily }} --keep-weekly {{ backup_keep_weekly }} --keep-monthly {{ backup_keep_monthly }} || rc=$((rc ? rc : 4))
+latest=$(restic snapshots --json --latest 1 --tag fleet | python3 -c 'import json,sys; s=json.load(sys.stdin); print(json.dumps({"id": s[-1]["short_id"], "time": s[-1]["time"]}) if s else "{}")')
+python3 - "$rc" "$latest" <<'PY'
+import datetime as dt, json, re, sys
+rc, latest = int(sys.argv[1]), json.loads(sys.argv[2] or "{}")
+t = latest.get("time")
+status = {
+    # restic prints nanoseconds; Python parses at most microseconds.
+    "last_snapshot_at": dt.datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", t.replace("Z", "+00:00"))).astimezone(dt.timezone.utc).isoformat(timespec="seconds") if t else None,
+    "snapshot": latest.get("id"),
+    "exit_code": rc,
+    "repository": "{{ backup_repository }}",
+}
+json.dump(status, open("/var/lib/fleet/backup-status.json", "w"))
+PY
+exit $rc

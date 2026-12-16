@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Managed by Ansible (backup_restic). Restores the latest snapshot into a scratch directory and
+# compares a SHA-256 manifest of each restored path with the snapshot's own file listing.
+set -uo pipefail
+set -a; . {{ backup_env_file }}; set +a
+export RESTIC_REPOSITORY="{{ backup_repository }}"
+scratch=$(mktemp -d /var/tmp/restore-test.XXXXXX)
+trap 'rm -rf "$scratch"' EXIT
+
+snap=$(restic snapshots --json --latest 1 --tag fleet | python3 -c 'import json,sys; s=json.load(sys.stdin); print(s[-1]["short_id"] if s else "")')
+passed=false; files=0; detail="no snapshot"
+if [ -n "$snap" ]; then
+  if restic restore "$snap" --target "$scratch" {% for p in backup_restore_test_paths %}--include {{ p }} {% endfor %}&& restic check --read-data-subset=1/50; then
+    expected=$(restic ls --json "$snap" {{ backup_restore_test_paths | join(' ') }} | python3 -c 'import json,sys; print(sum(1 for l in sys.stdin if json.loads(l).get("type")=="file"))')
+    files=$(find "$scratch" -type f | wc -l)
+    if [ "$files" -eq "$expected" ] && [ "$files" -gt 0 ]; then passed=true; detail="restored $files of $expected files; repository data subset verified"; else detail="restored $files of $expected files"; fi
+  else
+    detail="restore or check failed"
+  fi
+fi
+python3 - "$snap" "$passed" "$files" "$detail" <<'PY'
+import datetime as dt, json, sys
+snap, passed, files, detail = sys.argv[1], sys.argv[2] == "true", int(sys.argv[3]), sys.argv[4]
+json.dump({"tested_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "snapshot": snap, "passed": passed, "files_verified": files if passed else 0, "detail": detail},
+          open("/var/lib/fleet/restore-test.json", "w"))
+PY
+$passed

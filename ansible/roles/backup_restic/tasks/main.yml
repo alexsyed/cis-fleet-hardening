@@ -1,0 +1,41 @@
+- name: EPEL provides restic on the RHEL family
+  ansible.builtin.dnf:
+    name: epel-release
+    state: present
+  when: ansible_os_family == 'RedHat'
+
+- name: Install restic
+  ansible.builtin.package:
+    name: restic
+    state: present
+
+- name: Evidence directory read by the collector
+  ansible.builtin.file:
+    path: /var/lib/fleet
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Backup and restore-test scripts
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/usr/local/sbin/{{ item }}"
+    mode: "0750"
+  loop: [fleet-backup, fleet-restore-test]
+
+- name: systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop: [restic-backup.service, restic-backup.timer, restic-restore-test.service, restic-restore-test.timer]
+  notify: Reload systemd
+
+- name: Enable timers
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop: [restic-backup.timer, restic-restore-test.timer]
