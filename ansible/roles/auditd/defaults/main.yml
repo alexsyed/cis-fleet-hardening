@@ -1,0 +1,2 @@
+auditd_max_log_file_mb: 64
+auditd_num_logs: 10

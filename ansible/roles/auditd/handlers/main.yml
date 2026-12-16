@@ -1,0 +1,8 @@
+- name: Load audit rules
+  ansible.builtin.command: augenrules --load
+  changed_when: true
+
+# auditd refuses systemctl restart by design; the service command is the supported path.
+- name: Restart auditd
+  ansible.builtin.command: service auditd restart
+  changed_when: true

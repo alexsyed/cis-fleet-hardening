@@ -1,0 +1,31 @@
+- name: Install auditd
+  ansible.builtin.package:
+    name: "{{ 'auditd' if ansible_os_family == 'Debian' else 'audit' }}"
+    state: present
+
+- name: Rotate instead of filling the disk or halting
+  ansible.builtin.lineinfile:
+    path: /etc/audit/auditd.conf
+    regexp: "^{{ item.key }}\\s*="
+    line: "{{ item.key }} = {{ item.value }}"
+  loop:
+    - {key: max_log_file, value: "{{ auditd_max_log_file_mb }}"}
+    - {key: num_logs, value: "{{ auditd_num_logs }}"}
+    - {key: max_log_file_action, value: ROTATE}
+    - {key: space_left_action, value: email}
+  notify: Restart auditd
+
+- name: Install CIS audit rules
+  ansible.builtin.template:
+    src: 50-cis.rules.j2
+    dest: /etc/audit/rules.d/50-cis.rules
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Load audit rules
+
+- name: Enable and start auditd
+  ansible.builtin.service:
+    name: auditd
+    enabled: true
+    state: started
