@@ -1,0 +1,28 @@
+# Thresholds the audit applies. Values mirror the Ansible role defaults so enforcement and audit agree.
+snapshot_max_age_hours: 36        # a host that has not reported within this is "not reporting"
+
+ssh:
+  max_auth_tries: 4
+  client_alive_interval_max: 300
+  client_alive_count_max: 3
+  weak_ciphers: [3des-cbc, aes128-cbc, aes192-cbc, aes256-cbc, arcfour, arcfour128, arcfour256, blowfish-cbc, cast128-cbc]
+  weak_macs: [hmac-md5, hmac-md5-96, hmac-sha1, hmac-sha1-96, umac-64@openssh.com, hmac-md5-etm@openssh.com, hmac-sha1-etm@openssh.com]
+  weak_kex: [diffie-hellman-group1-sha1, diffie-hellman-group14-sha1, diffie-hellman-group-exchange-sha1]
+
+accounts:
+  pass_max_days: 365
+  stale_login_days: 90
+  # Groups whose members may hold sudo; anyone else with a sudo grant is a finding.
+  sudo_groups: [sre, dba]
+
+patching:
+  # Days from when the audit first saw a pending security update until it breaches.
+  sla_days: {critical: 15, important: 30, moderate: 90, low: 180, unknown: 30}
+  reboot_pending_max_days: 14
+
+backup:
+  rpo_hours: 26                   # daily backups plus slack for the timer's randomised delay
+  restore_test_max_age_days: 35   # monthly restore test plus slack
+
+# Hosts whose role legitimately routes traffic (exempt from the ip_forward check).
+routers: ["nat-*", "vpn-*"]

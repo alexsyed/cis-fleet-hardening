@@ -1,0 +1,5 @@
+# Public key fingerprints approved per user (export of the identity provider's SSH key registry).
+ana.ruiz: ["SHA256:x2bKtYoHCaI8KQZQGsU3rT59/xzXsFxlJS7demyF+KE"]
+ben.osei: ["SHA256:cDtU6CZtlzPoLboz0NthoRjaUA/u3V5E58qGykJ7s9U"]
+erin.walsh: ["SHA256:zs/U/cPwDAyQ0jXm0rqC/8pBZdOAcTAVpzvUDeeEmgQ"]
+deploy: ["SHA256:vcw0uqrbR++3bjZ1mRhm0KHdBaKsqIOcsV69DY4Qx9E"]

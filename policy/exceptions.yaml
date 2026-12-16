@@ -1,0 +1,9 @@
+# Time-boxed exceptions: host glob + check id, with owner, ticket and expiry. Expired ones stop applying.
+exceptions:
+  - id: EXC-031
+    check: NET-001
+    hosts: "k8s-node-*"
+    reason: Kubernetes nodes forward pod traffic (CNI requirement)
+    owner: platform-team
+    ticket: OPS-2210
+    expires: 2027-06-30

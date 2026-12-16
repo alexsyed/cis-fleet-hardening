@@ -1,0 +1,6 @@
+username,status,team,privileged,manager
+ana.ruiz,active,sre,true,lena.ko
+ben.osei,active,sre,true,lena.ko
+cho.min,active,payments,false,raj.p
+dev.patel,terminated,sre,true,lena.ko
+erin.walsh,active,dba,true,raj.p
