@@ -1,0 +1,37 @@
+- name: Audit the converged containers with the same engine used in production
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Snapshot directory on the controller
+      ansible.builtin.file:
+        path: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/snapshots"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      become: false
+      run_once: true
+    - name: Collect
+      ansible.builtin.command: /usr/local/libexec/fleet-collect molecule
+      register: snap
+      changed_when: false
+    - name: Save
+      ansible.builtin.copy:
+        content: "{{ snap.stdout }}"
+        dest: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/snapshots/{{ inventory_hostname }}.json"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+
+- name: Every configuration check must pass
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Audit (containers have no kernel sysctl control, so those checks are reported, not required)
+      ansible.builtin.command: >-
+        python3 -c "import json,sys,datetime as d; sys.path.insert(0,'{{ playbook_dir }}/../../../src');
+        from fleetaudit import fleet, policy;
+        r,_ = fleet.audit(fleet.load_snapshots('{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/snapshots'), policy.Policy.load('{{ playbook_dir }}/../../../policy'), d.datetime.now(d.timezone.utc));
+        bad=[(h,c['check']) for h,v in r['hosts'].items() for c in v['checks'] if c['status']=='fail' and c['section'] not in ('network','kernel')];
+        print(bad); sys.exit(1 if bad else 0)"
+      changed_when: false

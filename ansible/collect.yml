@@ -1,0 +1,19 @@
+# Collect a fresh snapshot from every host and fetch it for an offline audit:
+#   ansible-playbook collect.yml && fleetaudit audit snapshots/ --policy ../policy --state fleet-state.json
+- name: Collect hardening evidence
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Run the collector
+      ansible.builtin.command: /usr/local/libexec/fleet-collect {{ group_names | first | default('ungrouped') }}
+      register: snap
+      changed_when: false
+
+    - name: Save snapshot on the controller
+      ansible.builtin.copy:
+        content: "{{ snap.stdout }}"
+        dest: "snapshots/{{ inventory_hostname }}.json"
+        mode: "0600"
+      delegate_to: localhost
+      become: false

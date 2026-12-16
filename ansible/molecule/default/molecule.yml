@@ -1,0 +1,37 @@
+# Converges site.yml on systemd-enabled containers for both families, checks idempotence, then
+# runs the collector inside each container and audits the result with fleetaudit (verify.yml).
+dependency:
+  name: galaxy
+  options:
+    requirements-file: ../../requirements.yml
+driver:
+  name: docker
+platforms:
+  - name: ubuntu2204
+    image: geerlingguy/docker-ubuntu2204-ansible
+    command: /lib/systemd/systemd
+    privileged: true
+    cgroupns_mode: host
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    groups: [web]
+  - name: rocky9
+    image: geerlingguy/docker-rockylinux9-ansible
+    command: /usr/sbin/init
+    privileged: true
+    cgroupns_mode: host
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    groups: [db]
+provisioner:
+  name: ansible
+  playbooks:
+    converge: ../../site.yml
+    verify: verify.yml
+  inventory:
+    group_vars:
+      all:
+        backup_repository: /var/backups/restic-test
+        time_servers: [pool.ntp.org]
+scenario:
+  test_sequence: [dependency, create, prepare, converge, idempotence, verify, destroy]
+verifier:
+  name: ansible

@@ -1,0 +1,15 @@
+# Keep in step with policy/fleet.yaml: the audit checks what these roles enforce.
+ssh_max_auth_tries: 4
+ssh_client_alive_interval: 300
+ssh_client_alive_count_max: 3
+ssh_allow_groups: [sre, dba, deploy]
+
+pass_max_days: 365
+inactive_lock_days: 30
+sudo_groups: [sre, dba]
+
+backup_repository: "s3:https://s3.us-east-1.amazonaws.com/fleet-backups/{{ inventory_hostname }}"
+backup_paths: [/etc, /var/lib/app, /home]
+backup_restore_test_paths: [/etc]
+
+collector_endpoint: https://fleet-audit.internal/snapshots

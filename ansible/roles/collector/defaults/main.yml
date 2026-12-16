@@ -1,0 +1,2 @@
+collector_endpoint: ""
+collector_schedule: "*-*-* 05:30:00"

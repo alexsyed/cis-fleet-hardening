@@ -1,0 +1,35 @@
+- name: Install the collector (single stdlib-only file from src/fleetaudit/collector.py)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../src/fleetaudit/collector.py"
+    dest: /usr/local/libexec/fleet-collect
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Daily push to the audit service
+  when: collector_endpoint | length > 0
+  block:
+    - name: Service unit
+      ansible.builtin.template:
+        src: fleet-collect.service.j2
+        dest: /etc/systemd/system/fleet-collect.service
+        mode: "0644"
+    - name: Timer unit
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/fleet-collect.timer
+        content: |
+          [Unit]
+          Description=Daily hardening evidence collection
+          [Timer]
+          OnCalendar={{ collector_schedule }}
+          RandomizedDelaySec=30m
+          Persistent=true
+          [Install]
+          WantedBy=timers.target
+        mode: "0644"
+    - name: Enable timer
+      ansible.builtin.systemd:
+        name: fleet-collect.timer
+        enabled: true
+        state: started
+        daemon_reload: true

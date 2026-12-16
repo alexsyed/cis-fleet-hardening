@@ -1,0 +1,15 @@
+# Converge the fleet. Run with --check --diff first; tags match the audit's remediation plan.
+- name: Harden Linux hosts
+  hosts: all
+  become: true
+  serial: "25%"            # never take more than a quarter of a group at once
+  max_fail_percentage: 10
+  roles:
+    - {role: ssh_hardening, tags: [ssh]}
+    - {role: sysctl_hardening, tags: [sysctl]}
+    - {role: auditd, tags: [auditd]}
+    - {role: accounts, tags: [accounts, sudo]}
+    - {role: patching, tags: [patching]}
+    - {role: time_sync, tags: [time]}
+    - {role: backup_restic, tags: [backup]}
+    - {role: collector, tags: [collector, always]}

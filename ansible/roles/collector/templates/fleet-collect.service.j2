@@ -1,0 +1,8 @@
+[Unit]
+Description=Collect hardening evidence and push it to the fleet audit service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c '/usr/local/libexec/fleet-collect {{ group_names | first | default("ungrouped") }} | curl -fsS --retry 3 -H "Content-Type: application/json" --data-binary @- {{ collector_endpoint }}'
