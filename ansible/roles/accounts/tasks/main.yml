@@ -1,0 +1,78 @@
+- name: Password ageing defaults
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: "^{{ item.key }}\\s"
+    line: "{{ item.key }}\t{{ item.value }}"
+  loop:
+    - {key: PASS_MAX_DAYS, value: "{{ pass_max_days }}"}
+    - {key: PASS_MIN_DAYS, value: "{{ pass_min_days }}"}
+    - {key: PASS_WARN_AGE, value: "{{ pass_warn_age }}"}
+    - {key: UMASK, value: "027"}
+  tags: [accounts]
+
+- name: Lock accounts after {{ inactive_lock_days }} days of password inactivity
+  ansible.builtin.command: useradd -D -f {{ inactive_lock_days }}
+  register: useradd_default
+  changed_when: false
+  tags: [accounts]
+
+- name: Shadow file permissions
+  ansible.builtin.file:
+    path: /etc/shadow
+    owner: root
+    group: "{{ 'shadow' if ansible_os_family == 'Debian' else 'root' }}"
+    mode: "{{ '0640' if ansible_os_family == 'Debian' else '0000' }}"
+  tags: [accounts]
+
+- name: Find extra UID 0 accounts
+  ansible.builtin.shell: awk -F':' '($3 == 0 && $1 != "root") {print $1}' /etc/passwd
+  register: uid0
+  changed_when: false
+  tags: [accounts]
+
+- name: Refuse to continue with a second UID 0 account
+  ansible.builtin.assert:
+    that: uid0.stdout_lines | length == 0
+    fail_msg: "UID 0 accounts besides root: {{ uid0.stdout_lines }}. Remove them manually after investigation."
+  tags: [accounts]
+
+- name: sudo defaults (pty, log file)
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/00-defaults
+    content: |
+      # Managed by Ansible (accounts)
+      Defaults use_pty
+      Defaults logfile="/var/log/sudo.log"
+      Defaults passwd_timeout=1
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+  tags: [sudo]
+
+- name: sudo for approved groups and automation only
+  ansible.builtin.template:
+    src: sudoers-groups.j2
+    dest: /etc/sudoers.d/10-groups
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+  tags: [sudo]
+
+- name: Find sudoers drop-ins not managed here
+  ansible.builtin.find:
+    paths: /etc/sudoers.d
+    excludes: ["00-defaults", "10-groups", "README"]
+  register: stray_sudoers
+  when: sudo_quarantine_unmanaged
+  tags: [sudo]
+
+- name: Quarantine unmanaged sudo grants (kept for investigation, no longer active)
+  ansible.builtin.command: mv {{ item.path }} /root/sudoers-quarantine-{{ item.path | basename }}
+  loop: "{{ stray_sudoers.files | default([]) }}"
+  when: sudo_quarantine_unmanaged
+  loop_control:
+    label: "{{ item.path }}"
+  changed_when: true
+  tags: [sudo]

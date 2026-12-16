@@ -1,0 +1,7 @@
+# Managed by Ansible (accounts). Checked by fleetaudit SUD-002 and the access review.
+{% for g in sudo_groups %}
+%{{ g }} ALL=(ALL:ALL) ALL
+{% endfor %}
+{% for a in sudo_automation %}
+{{ a.user }} ALL=(root) NOPASSWD: {{ a.commands | join(', ') }}
+{% endfor %}

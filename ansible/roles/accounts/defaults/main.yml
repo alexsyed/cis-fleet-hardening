@@ -1,0 +1,11 @@
+pass_max_days: 365
+pass_min_days: 1
+pass_warn_age: 7
+inactive_lock_days: 30
+sudo_groups: [sre, dba]
+# Automation accounts allowed specific passwordless commands (matches the audit's SUD-002 allowance).
+sudo_automation:
+  - {user: deploy, commands: [/usr/bin/systemctl restart app]}
+# Move sudoers.d files this role does not manage (cloud-init grants, hand edits) out of the way.
+# Make sure your own access comes from sudo_groups before enabling this on a fresh fleet.
+sudo_quarantine_unmanaged: true
