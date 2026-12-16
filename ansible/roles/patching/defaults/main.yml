@@ -1,0 +1,1 @@
+patching_reboot: false          # reboots happen in the maintenance window, not from the timer

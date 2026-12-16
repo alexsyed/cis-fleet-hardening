@@ -1,0 +1,7 @@
+# Managed by Ansible (time_sync)
+{% for s in time_servers %}
+server {{ s }} prefer iburst minpoll 4 maxpoll 4
+{% endfor %}
+driftfile /var/lib/chrony/drift
+makestep 1.0 3
+rtcsync

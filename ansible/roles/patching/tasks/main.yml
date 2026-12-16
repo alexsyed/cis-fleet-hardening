@@ -1,0 +1,48 @@
+- name: Unattended security upgrades (Debian/Ubuntu)
+  when: ansible_os_family == 'Debian'
+  block:
+    - name: Install unattended-upgrades
+      ansible.builtin.apt:
+        name: unattended-upgrades
+        state: present
+    - name: Security origin only
+      ansible.builtin.template:
+        src: 52unattended-security.j2
+        dest: /etc/apt/apt.conf.d/52unattended-security
+        mode: "0644"
+    - name: Enable periodic runs
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+        mode: "0644"
+    - name: Enable the service
+      ansible.builtin.service:
+        name: unattended-upgrades
+        enabled: true
+        state: started
+
+- name: dnf-automatic security updates (RHEL family)
+  when: ansible_os_family == 'RedHat'
+  block:
+    - name: Install dnf-automatic
+      ansible.builtin.dnf:
+        name: dnf-automatic
+        state: present
+    - name: Apply security updates only
+      community.general.ini_file:
+        path: /etc/dnf/automatic.conf
+        section: commands
+        option: "{{ item.key }}"
+        value: "{{ item.value }}"
+        mode: "0644"
+      loop:
+        - {key: upgrade_type, value: security}
+        - {key: apply_updates, value: "yes"}
+        - {key: reboot, value: "{{ 'when-needed' if patching_reboot else 'never' }}"}
+    - name: Enable the timer
+      ansible.builtin.systemd:
+        name: dnf-automatic.timer
+        enabled: true
+        state: started
